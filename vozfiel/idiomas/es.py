@@ -1,4 +1,6 @@
-"""Números a palabras en español."""
+"""Español de México."""
+
+from .base import LIMITE, Idioma
 
 _HASTA_29 = (
     "cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince "
@@ -10,7 +12,6 @@ _CENTENAS = (
     "_ ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos "
     "ochocientos novecientos"
 ).split()
-LIMITE = 10**9
 
 
 def _apocopa(texto: str) -> str:
@@ -40,3 +41,32 @@ def a_palabras(n: int) -> str:
         m, r = divmod(n, 10**6)
         cabeza = "un millón" if m == 1 else f"{_apocopa(a_palabras(m))} millones"
     return cabeza + (f" {a_palabras(r)}" if r else "")
+
+
+IDIOMA = Idioma(
+    codigo="es",
+    a_palabras=a_palabras,
+    decimal_dicho=("punto", "coma"),
+    por="por", a="a", por_ciento="por ciento", grados="grados", y="y", mas="más",
+    monedas={"$": "pesos"},
+    hora=lambda h, m: f"{h} {m}" if m else f"{h} en punto",
+    unidades={
+        "kg": "kilos", "kgs": "kilos", "g": "gramos", "gr": "gramos", "mg": "miligramos",
+        "lb": "libras", "lbs": "libras", "km": "kilómetros", "m": "metros", "cm": "centímetros",
+        "mm": "milímetros", "ml": "mililitros", "l": "litros", "min": "minutos", "seg": "segundos",
+        "s": "segundos", "h": "horas", "hrs": "horas", "kcal": "kilocalorías",
+    },
+    equivalentes={
+        "un": "uno", "una": "uno", "veintiun": "veintiuno", "veintiuna": "veintiuno",
+        "kilogramos": "kilos", "kilogramo": "kilo", "u": "o", "e": "y",
+    },
+    criticas=frozenset({"no", "nunca", "ni", "sin"}),
+    no_numericas=frozenset({"y"}),
+    conserva="ñ",
+    # 'descansa' y 'descanza' son iguales al oído en México.
+    sonidos=[
+        ("ch", "\0"), ("h", ""), ("ll", "y"), ("v", "b"), ("z", "s"), (r"qu(?=[ei])", "k"),
+        (r"c(?=[ei])", "s"), ("c", "k"), (r"g(?=[ei])", "j"), (r"n(?=[bp])", "m"),
+        (r"([^\Wr])\1", r"\1"), ("\0", "ch"),
+    ],
+)

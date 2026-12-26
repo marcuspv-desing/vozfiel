@@ -8,8 +8,7 @@ from unittest import mock
 
 from vozfiel import cli
 from vozfiel.compara import comparar
-from vozfiel.normaliza import hablado
-from vozfiel.numeros import a_palabras
+from vozfiel.idiomas import en, es, idioma, pt
 from vozfiel.riesgos import riesgos
 
 
@@ -21,11 +20,24 @@ class Numeros(unittest.TestCase):
             21000: "veintiún mil", 31000: "treinta y un mil", 101000: "ciento un mil",
             10**6: "un millón", 21 * 10**6 + 1: "veintiún millones uno",
         }.items():
-            self.assertEqual(a_palabras(n), texto)
+            self.assertEqual(es.a_palabras(n), texto)
 
     def test_fuera_de_rango(self):
         with self.assertRaises(ValueError):
-            a_palabras(10**9)
+            es.a_palabras(10**9)
+
+
+    def test_otros_idiomas(self):
+        for n, ingles, portugues in [
+            (15, "fifteen", "quinze"), (42, "forty two", "quarenta e dois"), (100, "one hundred", "cem"),
+            (123, "one hundred twenty three", "cento e vinte e três"), (1100, "one thousand one hundred", "mil e cem"),
+            (1234, "one thousand two hundred thirty four", "mil duzentos e trinta e quatro"),
+            (2026, "two thousand twenty six", "dois mil e vinte e seis"),
+            (10**6, "one million", "um milhão"),
+        ]:
+            self.assertEqual((en.a_palabras(n), pt.a_palabras(n)), (ingles, portugues))
+        self.assertEqual([en.ordinal(n) for n in (1, 3, 12, 20, 21)],
+                         ["first", "third", "twelfth", "twentieth", "twenty first"])
 
 
 class Hablado(unittest.TestCase):
@@ -40,7 +52,7 @@ class Hablado(unittest.TestCase):
             "90 seg": "noventa segundos",
             "3 series": "tres series",
         }.items():
-            self.assertEqual(hablado(escrito), dicho)
+            self.assertEqual(idioma("es").hablado(escrito), dicho)
 
 
 class Comparar(unittest.TestCase):
@@ -103,6 +115,66 @@ class Comparar(unittest.TestCase):
         self.assertEqual(comparar("al setenta por ciento", "", [("al", 0), ("70", 1), ("%", 2)]).hallazgos, [])
 
 
+class OtrosIdiomas(unittest.TestCase):
+    def test_hablado(self):
+        for codigo, casos in {
+            "en": {
+                "3x12 at 70%": "three by twelve at seventy percent",
+                "It’s $2.50, don't wait": "It is two dollars and fifty cents, do not wait",
+                "$1 and 1 lb": "one dollar and one pound",
+                "at 7:00 a.m. or 7:05pm": "at seven am or seven oh five pm",
+                "the 21st, 5G, 5 g": "the twenty first, five G, five grams",
+                "7.45 in the morning": "seven forty five in the morning",
+                "350°F": "three hundred fifty degrees",
+                "2.25 miles": "two point two five miles",
+                "a hundred and twenty": "one hundred twenty",
+            },
+            "pt": {
+                "1.500 pessoas": "mil e quinhentos pessoas",
+                "2,5 kg": "dois vírgula cinco quilos",
+                "R$ 2,50 às 7h30": "dois reais e cinquenta centavos às sete e trinta",
+                "R$ 1": "um real",
+                "R $1.500 a 180ºC": "mil e quinhentos reais a cento e oitenta graus",
+                "sete horas e trinta": "sete e trinta",
+                "8-12 a 70%": "oito a doze a setenta por cento",
+            },
+        }.items():
+            for escrito, dicho in casos.items():
+                self.assertEqual(idioma(codigo).hablado(escrito), dicho)
+
+    def test_comparar(self):
+        for codigo, guion, oido, errores, hallazgos in [
+            ("en", "You're going to lift sixty pounds", "You are going to lift 60 lbs.", 0, 0),
+            ("en", "Don't rest for sixty seconds", "Do rest for 60 seconds", 1, 1),
+            ("en", "Rest for fifteen minutes", "Rest for 50 minutes", 1, 1),
+            ("en-US", "one hundred and five people", "105 people", 0, 0),
+            ("pt", "Duas vezes, não três", "2 vezes, não 3", 0, 0),
+            ("pt", "Não descanse sessenta segundos", "Descanse 70 segundos", 2, 2),
+            ("pt", "um vírgula cinco litros", "1,5 litros", 0, 0),
+            ("pt", "o suco é de laranja", "o suco e de laranja", 1, 1),
+            ("fr", "La cuisine est prête", "la cuisine est prête.", 0, 0),
+            ("fr", "La cuisine est prête", "La maison est prête", 1, 1),
+            ("fr", "soixante minutes", "60 minutes", 0, 1),
+        ]:
+            with self.subTest(guion=guion):
+                r = comparar(guion, oido, idioma=codigo)
+                self.assertEqual((r.errores, len(r.hallazgos)), (errores, hallazgos))
+
+    def test_segundos_aunque_cambie_el_numero_de_palabras(self):
+        r = comparar("one hundred and five cats", "", [("one", 0), ("hundred", 1), ("and", 2), ("five", 3), ("dogs", 4)], idioma="en")
+        self.assertEqual([h.segundo for h in r.hallazgos], [4])
+
+    def test_no_admitidos(self):
+        for codigo in ("ja", "zh-CN", "español"):
+            with self.assertRaises(ValueError):
+                idioma(codigo)
+
+    def test_riesgos(self):
+        self.assertEqual([(x["tipo"], x["sugerencia"]) for x in riesgos("Paga R$ 5 por 1.500 g", "pt")],
+                         [("dinero", "cinco reais"), ("unidad", "mil e quinhentos gramas")])
+        self.assertEqual([x["sugerencia"] for x in riesgos("à 70%", "fr")], [None])
+
+
 class Riesgos(unittest.TestCase):
     def test_tipos(self):
         r = riesgos("Haz 3x12 con 20 kg al 70% de tu 1RM, RIR 1-2, a las 7:30 en @gym")
@@ -139,7 +211,7 @@ class Cli(unittest.TestCase):
             self.assertEqual(codigo, 2)
             self.assertIn("b.mp3", err)
             (d / "b.mp3").touch()
-            def falso(ruta, _):
+            def falso(ruta, *_):
                 return [("nivel", 0.0), ("1", 0.4)]
 
             with mock.patch.object(cli, "transcribir", falso):

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vozfiel"
-version = "0.1.0"
-description = "Comprueba que una voz generada dijo lo que decía el guion, en español."
+version = "0.2.0"
+description = "Comprueba que una voz generada dijo lo que decía el guion, en español, inglés y portugués."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -19,4 +19,4 @@ audio = ["faster-whisper>=1.2.1", "av<17"]
 vozfiel = "vozfiel.cli:main"
 
 [tool.setuptools]
-packages = ["vozfiel"]
+packages = ["vozfiel", "vozfiel.idiomas"]

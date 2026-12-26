@@ -4,15 +4,14 @@ import re
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
 
-from .normaliza import _PALABRAS_NUM, palabras, sonido
+from .idiomas import Idioma, idioma as _idioma
 
 PARECIDO = 0.75
-CRITICAS = _PALABRAS_NUM | {"no", "nunca", "ni", "sin"}
 
 
 @dataclass
 class Hallazgo:
-    nivel: str  # "error", "duda" o "termino" (el reconocedor no conoce la palabra: hay que escucharla)
+    nivel: str  # "error", "duda" o "termino" (no se puede verificar: hay que escucharlo)
     tipo: str  # "falta", "sobra" o "cambia"
     guion: str
     oido: str
@@ -37,14 +36,17 @@ class Resultado:
         }
 
 
-def _nivel(a: list[str], b: list[str]) -> str:
+def _nivel(a: list[str], b: list[str], idioma: Idioma) -> str:
+    if not idioma.a_palabras and any(c.isdigit() for p in a + b for c in p):
+        return "termino"  # sin reglas no se sabe si "60" es "sixty"
     # Un número distinto o una negación perdida cambian el mensaje: nunca es solo una duda.
-    if set(a) & CRITICAS != set(b) & CRITICAS:
+    if set(a) & idioma.importantes != set(b) & idioma.importantes:
         return "error"
     if not a or not b:
         # Una "y" suelta se le puede ir al reconocedor; una palabra completa, no tanto.
         return "error" if len("".join(a or b)) > 3 else "duda"
-    return "duda" if SequenceMatcher(None, sonido("".join(a)), sonido("".join(b)), autojunk=False).ratio() >= PARECIDO else "error"
+    suena_a, suena_b = idioma.sonido("".join(a)), idioma.sonido("".join(b))
+    return "duda" if SequenceMatcher(None, suena_a, suena_b, autojunk=False).ratio() >= PARECIDO else "error"
 
 
 def _junta(tiempos: list[tuple[str, float]]) -> list[tuple[str, float]]:
@@ -58,10 +60,23 @@ def _junta(tiempos: list[tuple[str, float]]) -> list[tuple[str, float]]:
     return juntas
 
 
-def _posiciones(guion: list[str], terminos: list[str]) -> set[int]:
+def _segundos(tiempos: list[tuple[str, float]], oidas: list[str], idioma: Idioma) -> list[float]:
+    """Un segundo por cada palabra oída, aunque el texto completo se lea distinto que palabra por palabra."""
+    sueltas = [(c, s) for palabra, s in tiempos for _, c in idioma.palabras(palabra)]
+    salida: list[float | None] = [None] * len(oidas)
+    for i, j, n in SequenceMatcher(None, [c for c, _ in sueltas], oidas, autojunk=False).get_matching_blocks():
+        for k in range(n):
+            salida[j + k] = sueltas[i + k][1]
+    anterior = tiempos[0][1]
+    for j, s in enumerate(salida):
+        anterior = salida[j] = anterior if s is None else s
+    return salida
+
+
+def _posiciones(guion: list[str], terminos: list[str], idioma: Idioma) -> set[int]:
     pos: set[int] = set()
     for termino in terminos:
-        t = [c for _, c in palabras(termino)]
+        t = [c for _, c in idioma.palabras(termino)]
         for i in range(len(guion) - len(t) + 1):
             if t and guion[i:i + len(t)] == t:
                 pos |= set(range(i, i + len(t)))
@@ -69,33 +84,34 @@ def _posiciones(guion: list[str], terminos: list[str]) -> set[int]:
 
 
 def comparar(
-    guion: str, oido: str, tiempos: list[tuple[str, float]] | None = None, terminos: list[str] | None = None
+    guion: str,
+    oido: str,
+    tiempos: list[tuple[str, float]] | None = None,
+    terminos: list[str] | None = None,
+    idioma: str = "es",
 ) -> Resultado:
     """`tiempos` es [(palabra transcrita, segundo)]; `terminos`, palabras que el reconocedor no conoce."""
-    g = palabras(guion)
+    reglas = _idioma(idioma)
+    g = reglas.palabras(guion)
     if tiempos:
         tiempos = _junta(tiempos)
-        o = palabras(" ".join(p for p, _ in tiempos))
-        segundos: list[float] | None = []
-        for palabra, s in tiempos:
-            segundos += [s] * len(palabras(palabra))
-        if len(segundos) != len(o):
-            segundos = None
+        o = reglas.palabras(" ".join(p for p, _ in tiempos))
+        segundos = _segundos(tiempos, [c for _, c in o], reglas)
     else:
-        o, segundos = palabras(oido), None
+        o, segundos = reglas.palabras(oido), None
     ga, oa = [c for _, c in g], [c for _, c in o]
-    gs, os = [sonido(c) for c in ga], [sonido(c) for c in oa]
-    dificiles = _posiciones(ga, terminos or [])
+    gs, os = [reglas.sonido(c) for c in ga], [reglas.sonido(c) for c in oa]
+    dificiles = _posiciones(ga, terminos or [], reglas)
     hallazgos, iguales = [], 0
     for op, i1, i2, j1, j2 in SequenceMatcher(None, gs, os, autojunk=False).get_opcodes():
         # "hip thrust" y "hipthrust" suenan igual: solo cambia el espacio.
         if op == "equal" or "".join(gs[i1:i2]) == "".join(os[j1:j2]):
             iguales += i2 - i1
             continue
-        nivel = _nivel(ga[i1:i2], oa[j1:j2])
+        nivel = _nivel(ga[i1:i2], oa[j1:j2], reglas)
         normales = [ga[i] for i in range(i1, i2) if i not in dificiles]
         # Un término desconocido confunde también a sus vecinas, pero no debe tapar un número ni un "no".
-        if op == "replace" and len(normales) < i2 - i1 and len(normales) <= 2 and not set(normales) & CRITICAS:
+        if op == "replace" and len(normales) < i2 - i1 and len(normales) <= 2 and not set(normales) & reglas.importantes:
             nivel = "termino"
         hallazgos.append(Hallazgo(
             nivel=nivel,

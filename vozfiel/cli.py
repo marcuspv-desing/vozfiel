@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import __version__
 from .compara import Resultado, comparar
+from .idiomas import CON_REGLAS, idioma
 from .reconoce import SinReconocedor, transcribir
 from .riesgos import riesgos
 
@@ -20,7 +21,7 @@ def _pinta(nombre: str, r: Resultado) -> None:
           f"{sum(h.nivel == 'duda' for h in r.hallazgos)} dudas")
     sueltos = [h for h in r.hallazgos if h.nivel == "termino"]
     if sueltos:
-        print("  sin verificar (términos): " + ", ".join(
+        print("  sin verificar: " + ", ".join(
             f"«{h.guion}»" + (f" {h.segundo:.1f}s" if h.segundo is not None else "") for h in sueltos))
     for h in r.hallazgos:
         if h.nivel == "termino":
@@ -39,8 +40,11 @@ def _lineas(datos: dict) -> dict[str, str]:
 
 
 def _ejecuta(a: argparse.Namespace) -> int:
+    codigo = idioma(a.idioma).codigo
+    if codigo not in CON_REGLAS:
+        print(f"vozfiel: «{codigo}» no tiene reglas propias; las cifras quedan sin verificar", file=sys.stderr)
     if a.orden == "guion":
-        avisos = riesgos(_leer(a.guion))
+        avisos = riesgos(_leer(a.guion), codigo)
         if a.json:
             print(json.dumps(avisos, ensure_ascii=False, indent=2))
         else:
@@ -51,17 +55,21 @@ def _ejecuta(a: argparse.Namespace) -> int:
         return 0  # son avisos, no errores
 
     terminos = a.terminos.split(",")
+
+    def revisa(guion: str, audio: str) -> Resultado:
+        return comparar(guion, "", transcribir(audio, a.modelo, codigo), terminos, codigo)
+
     if a.orden == "comparar":
-        resultados = {a.transcripcion: comparar(_leer(a.guion), _leer(a.transcripcion), terminos=terminos)}
+        resultados = {a.transcripcion: comparar(_leer(a.guion), _leer(a.transcripcion), terminos=terminos, idioma=codigo)}
     elif a.orden == "audio":
-        resultados = {a.audio: comparar(_leer(a.guion), "", transcribir(a.audio, a.modelo), terminos)}
+        resultados = {a.audio: revisa(_leer(a.guion), a.audio)}
     else:
         lineas = _lineas(json.loads(_leer(a.json_guion)))
         audios = {k: Path(a.carpeta) / f"{k}.{a.ext}" for k in lineas}
         faltan = [str(p) for p in audios.values() if not p.is_file()]
         if faltan:
             raise FileNotFoundError("no existen estos audios: " + ", ".join(faltan))
-        resultados = {k: comparar(lineas[k], "", transcribir(str(p), a.modelo), terminos) for k, p in audios.items()}
+        resultados = {k: revisa(lineas[k], str(p)) for k, p in audios.items()}
 
     if a.json:
         print(json.dumps({k: r.como_dict() for k, r in resultados.items()}, ensure_ascii=False, indent=2))
@@ -91,9 +99,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("carpeta")
     s.add_argument("--ext", default="mp3")
     for nombre, s in sub.choices.items():
+        s.add_argument("--idioma", default="es", help="es, en, pt u otro código que Whisper reconozca (es por omisión)")
         s.add_argument("--json", action="store_true", help="salida para programas")
         if nombre != "guion":
-            s.add_argument("--terminos", default="", help="marcas, siglas y palabras en inglés, separadas por comas")
+            s.add_argument("--terminos", default="", help="marcas, siglas y palabras de otro idioma, separadas por comas")
         if nombre in {"audio", "lote"}:
             s.add_argument("--modelo", default="small", help="modelo de Whisper (small por omisión)")
     a = p.parse_args(argv)

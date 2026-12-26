@@ -1,9 +1,11 @@
 ---
 name: vozfiel
-description: Comprueba que una voz en off en español dijo lo que decía el guion. Úsala antes de generar una voz con TTS y después de generarla, antes de montar o exportar el video.
+description: Comprueba que una voz en off dijo lo que decía el guion. Úsala antes de generar una voz con TTS y después de generarla, antes de montar o exportar el video.
 ---
 
 # vozfiel
+
+Si el guion no está en español, añade `--idioma en`, `--idioma pt` o el código que corresponda a todas las órdenes. Con otros idiomas las cifras quedan sin verificar.
 
 No puedes oír el audio que generas. No digas que una voz quedó bien sin haberla revisado con esta herramienta.
 

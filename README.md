@@ -1,12 +1,12 @@
 # vozfiel
 
-**Comprueba que una voz generada dijo lo que decía el guion, en español.**
+**Comprueba que una voz generada con IA dijo lo que decía el guion. En español, inglés y portugués.**
 
-*Checks that a Spanish AI voice-over actually said what the script says. Runs locally.*
+[English](README.en.md)
 
 Los asistentes de IA escriben el guion, generan la voz y montan el video, pero no oyen el resultado. Si la voz dice "setenta" en vez de "sesenta", o se corta al final, nadie se entera hasta publicarlo. vozfiel escucha el audio en tu computadora y te dice en qué segundo revisar.
 
-> Versión 0.1, experimental.
+> Versión 0.2, experimental.
 
 ## Uso
 
@@ -42,6 +42,23 @@ python -m vozfiel lote voz.json audios --terminos "coach,RIR,Mi Marca"
 
 `lote` recibe un JSON `{"intro": "texto…"}` y busca `intro.mp3` en la carpeta. `--json` da una salida para programas. Termina con 0 si no hay errores (puede haber dudas o palabras sin verificar), 1 si los hay y 2 si no se pudo revisar.
 
+## Idiomas
+
+```
+python -m vozfiel audio guion.txt voz.mp3 --idioma en
+```
+
+| Idioma | `--idioma` | Qué revisa |
+|---|---|---|
+| Español de México | `es` (por omisión) | Palabras, cifras, unidades y negaciones |
+| Inglés de Estados Unidos | `en` | Lo mismo |
+| Portugués de Brasil | `pt` | Lo mismo |
+| Otros que Whisper reconozca y separen palabras con espacios | `fr`, `it`, `de`… | **Modo básico, sin medir:** solo palabras; las cifras salen como «sin verificar» |
+
+Chino, japonés, tailandés y otros que no separan palabras no están admitidos. Los mensajes del programa están en español.
+
+Para agregar un idioma, lee [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Instalación
 
 Necesita Python 3.10 o posterior. `guion` y `comparar` no necesitan nada más. Con Git instalado:
@@ -63,6 +80,8 @@ Para usarlo con Claude Code, copia `skills/vozfiel` a `~/.claude/skills/`.
 
 ## Resultados
 
+### Español
+
 Medido con 123 líneas de voz reales (unos 18 minutos, voces `es-MX` de Edge TTS, tema: gimnasio), el modelo `small` y cinco términos declarados:
 
 | Prueba | Resultado |
@@ -79,12 +98,26 @@ Sin declarar términos, los avisos suben a 47 líneas. Las reglas se ajustaron c
 
 En una computadora de 16 hilos, con tres procesos a la vez, los 18 minutos tardaron unos 6.
 
+### Inglés y portugués
+
+Medido con frases inventadas sobre temas variados y dos voces de Edge TTS por idioma. Estas son las 20 frases de cada idioma que se reservaron y no se usaron para ajustar las reglas:
+
+| Prueba | Inglés | Portugués |
+|---|---|---|
+| Audios correctos, sin avisos | 38 de 40 | 35 de 40 |
+| Audios correctos, solo con dudas | 0 | 4 |
+| Audios correctos, con error falso | 2 | 1 |
+| Audios con un cambio a propósito, marcados como error | 20 de 20 | 20 de 20 |
+
+Son pocas frases, cortas y sin marcas ni tecnicismos: un guion real dará más avisos. Los errores falsos fueron horas escritas como «8.30» y un siglo escrito como «XIX». Ningún hablante nativo ha revisado todavía estas reglas. Puedes repetir la prueba con [`evaluacion/medir.py`](evaluacion/medir.py).
+
 ## Lo que no hace
 
 - **No siempre da el mismo resultado.** Al repetir la prueba con otra configuración de hilos cambió la transcripción de 31 de las 123 líneas, y las limpias pasaron de 99 a 104. En un audio llegó a omitir la palabra «Nivel» del inicio.
 - No juzga acento, entonación, emoción ni volumen.
 - El reconocedor también se equivoca, sobre todo con siglas, marcas y palabras en inglés. También puede "corregir" una palabra mal pronunciada y ocultar el fallo.
-- Los números se leen al estilo de México: `1,500` es mil quinientos y `1.5` es uno punto cinco.
+- Las cifras se leen al estilo de cada idioma: `1,500` es mil quinientos en español de México y en inglés; en portugués se escribe `1.500`.
+- En inglés, un año escrito con palabras («twenty twenty-six») no coincide con `2026`.
 
 ## Pruebas
 
