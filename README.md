@@ -44,10 +44,10 @@ python -m vozfiel lote voz.json audios --terminos "coach,RIR,Mi Marca"
 
 ## Instalación
 
-Necesita Python 3.10 o posterior. `guion` y `comparar` no necesitan nada más. Desde esta carpeta:
+Necesita Python 3.10 o posterior. `guion` y `comparar` no necesitan nada más. Con Git instalado:
 
 ```
-pip install ".[audio]"
+pip install "vozfiel[audio] @ git+https://github.com/marcuspv-desing/vozfiel"
 ```
 
 La primera revisión de audio descarga el modelo `small` de Whisper (unos 490 MB). Después funciona sin internet y el audio no sale de tu computadora.
@@ -67,20 +67,21 @@ Medido con 123 líneas de voz reales (unos 18 minutos, voces `es-MX` de Edge TTS
 
 | Prueba | Resultado |
 |---|---|
-| Líneas sin errores ni dudas | 104 de 123 |
+| Líneas sin errores ni dudas | 99 de 123 |
 | Líneas con errores, casi todos del reconocedor | 7 de 123 |
-| Líneas solo con dudas | 12 de 123 |
+| Líneas solo con dudas | 17 de 123 |
 | Audios cortados antes de terminar | 8 de 8 marcados como error |
 | Número cambiado en el guion | 81 de 81 marcados como error |
 | «No» quitado del guion | 24 de 24 marcados como error |
 | Palabra al azar quitada del guion | 123 de 123 señaladas; 82 como error, el resto como duda o sin verificar |
 
-Sin declarar términos, los avisos suben a 45 líneas. Las reglas se ajustaron con estos mismos audios, así que con otras voces y temas el resultado puede ser peor. Nadie ha escuchado las 123 líneas una por una para confirmar qué avisos son falsos.
+Sin declarar términos, los avisos suben a 47 líneas. Las reglas se ajustaron con estos mismos audios, así que con otras voces y temas el resultado puede ser peor. Nadie ha escuchado las 123 líneas una por una para confirmar qué avisos son falsos.
 
-En una computadora de 16 hilos, con tres procesos a la vez, los 18 minutos tardaron unos 3 y medio.
+En una computadora de 16 hilos, con tres procesos a la vez, los 18 minutos tardaron unos 6.
 
 ## Lo que no hace
 
+- **No siempre da el mismo resultado.** Al repetir la prueba con otra configuración de hilos cambió la transcripción de 31 de las 123 líneas, y las limpias pasaron de 99 a 104. En un audio llegó a omitir la palabra «Nivel» del inicio.
 - No juzga acento, entonación, emoción ni volumen.
 - El reconocedor también se equivoca, sobre todo con siglas, marcas y palabras en inglés. También puede "corregir" una palabra mal pronunciada y ocultar el fallo.
 - Los números se leen al estilo de México: `1,500` es mil quinientos y `1.5` es uno punto cinco.
