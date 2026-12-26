@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vozfiel"
+version = "0.1.0"
+description = "Comprueba que una voz generada dijo lo que decía el guion, en español."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+# faster-whisper 1.2.1 falla con las versiones nuevas de av
+audio = ["faster-whisper>=1.2.1", "av<17"]
+
+[project.scripts]
+vozfiel = "vozfiel.cli:main"
+
+[tool.setuptools]
+packages = ["vozfiel"]
