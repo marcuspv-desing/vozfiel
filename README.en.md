@@ -6,7 +6,7 @@
 
 AI assistants write the script, generate the voice and edit the video, but they can't hear the result. If the voice says "seventy" instead of "sixty", or cuts off early, nobody notices until it's published. vozfiel listens to the audio on your computer and tells you which second to check.
 
-> Version 0.3, experimental. The program's messages are in Spanish; `--json` gives you structured output.
+> Version 0.4, experimental. The program's messages are in Spanish; `--json` gives you structured output.
 
 ## Use
 
@@ -19,6 +19,10 @@ python -m vozfiel lote lines.json folder --idioma en       # many files: {"intro
 ```
 
 Needs Python 3.10+ and Git. The first audio check downloads Whisper's `small` model (about 490 MB). After that it works offline and your audio never leaves your computer.
+
+Add `--reporte review.html` to `audio` or `lote` to get a page with the script, the differences marked, and a button that plays each one. The audio is embedded, so you can move or share the file (above 50 MB in total it links to your audio files instead).
+
+![Report with the differences marked in the script and a button to play each one](docs/reporte.png)
 
 Use `--terminos auto` to find words the recognizer may not know, or list them: `--terminos "Brand,ACRONYM"`. They are listed as unverified (`termino` in the JSON) instead of counting as errors.
 

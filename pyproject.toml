@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vozfiel"
-version = "0.3.0"
+version = "0.4.0"
 description = "Comprueba que una voz generada dijo lo que decía el guion, en español, inglés y portugués."
 readme = "README.md"
 license = "MIT"

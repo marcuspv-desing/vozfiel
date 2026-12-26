@@ -9,6 +9,7 @@ from . import __version__
 from .compara import Resultado, comparar, confirmar
 from .idiomas import CON_REGLAS, idioma
 from .reconoce import SinReconocedor, transcribir
+from .reporte import escribe, revisa_destino
 from .riesgos import riesgos
 from .riesgos import terminos as sugiere
 
@@ -69,12 +70,16 @@ def _ejecuta(a: argparse.Namespace) -> int:
             r = confirmar(r, comparar(guion, "", oido, dificiles, codigo))
         return r
 
+    destino = revisa_destino(a.reporte) if getattr(a, "reporte", None) else None
+    revisados: list[tuple[str, str, Path, Resultado]] = []
     if a.orden == "comparar":
         guion = _leer(a.guion)
         oido = _leer(a.transcripcion)
         resultados = {a.transcripcion: comparar(guion, oido, terminos=terminos(guion), idioma=codigo)}
     elif a.orden == "audio":
-        resultados = {a.audio: revisa(_leer(a.guion), a.audio)}
+        guion = _leer(a.guion)
+        resultados = {a.audio: revisa(guion, a.audio)}
+        revisados = [(Path(a.audio).name, guion, Path(a.audio), resultados[a.audio])]
     else:
         lineas = _lineas(json.loads(_leer(a.json_guion)))
         audios = {k: Path(a.carpeta) / f"{k}.{a.ext}" for k in lineas}
@@ -82,12 +87,17 @@ def _ejecuta(a: argparse.Namespace) -> int:
         if faltan:
             raise FileNotFoundError("no existen estos audios: " + ", ".join(faltan))
         resultados = {k: revisa(lineas[k], str(p)) for k, p in audios.items()}
+        revisados = [(k, lineas[k], audios[k], r) for k, r in resultados.items()]
 
     if a.json:
         print(json.dumps({k: r.como_dict() for k, r in resultados.items()}, ensure_ascii=False, indent=2))
     else:
         for k, r in resultados.items():
             _pinta(k, r)
+    if destino:
+        dentro = escribe(destino, revisados, codigo)
+        nota = "" if dentro else " (los audios pesan mucho: no los muevas de lugar)"
+        print(f"reporte: {destino}{nota}", file=sys.stderr)
     return int(any(r.errores for r in resultados.values()))
 
 
@@ -117,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--terminos", default="", help="marcas, siglas y palabras de otro idioma, separadas por comas; auto las busca en el guion")
         if nombre in {"audio", "lote"}:
             s.add_argument("--modelo", default="small", help="modelo de Whisper (small por omisión)")
+            s.add_argument("--reporte", metavar="PAGINA.html", help="crea una página para ver y oír cada diferencia")
     a = p.parse_args(argv)
     try:
         return _ejecuta(a)

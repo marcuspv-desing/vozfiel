@@ -17,4 +17,6 @@ No puedes oír el audio que generas. No digas que una voz quedó bien sin haberl
    - `termino`: no se verificó. Dale a la persona la lista con los segundos para que las escuche.
    - Código de salida 2: no se pudo revisar. Dilo así; no significa que esté bien.
 
+4. **Si hay algo que la persona deba escuchar,** añade `--reporte revision.html` a la misma orden y entrégale esa página: marca las diferencias en el guion y reproduce cada una con un botón. Lleva el audio dentro, así que no la publiques sin permiso.
+
 No cambies el guion para que coincida con lo que se oyó. Un resultado limpio confirma las palabras, no el acento, el tono ni la emoción.

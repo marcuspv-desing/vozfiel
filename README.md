@@ -6,7 +6,7 @@
 
 Los asistentes de IA escriben el guion, generan la voz y montan el video, pero no oyen el resultado. Si la voz dice "setenta" en vez de "sesenta", o se corta al final, nadie se entera hasta publicarlo. vozfiel escucha el audio en tu computadora y te dice en qué segundo revisar.
 
-> Versión 0.3, experimental.
+> Versión 0.4, experimental.
 
 ## Uso
 
@@ -33,6 +33,16 @@ Así se ve un audio que se cortó antes de terminar:
 musculo_descanso: 83% del guion, 1 errores, 0 dudas
   ERROR 8.1s falta: «a nueve horas» -> «»   (…Duerme de siete a nueve horas…)
 ```
+
+**Mira y oye cada diferencia.** Con `--reporte`, `audio` y `lote` crean además una página con el guion, las diferencias marcadas y un botón que reproduce ese momento:
+
+```
+python -m vozfiel audio guion.txt voz.mp3 --reporte revision.html
+```
+
+![Reporte con las diferencias marcadas en el guion y un botón para oír cada una](docs/reporte.png)
+
+La página lleva el audio dentro: puedes moverla o enviarla, y se abre sin internet. Si los audios suman más de 50 MB, los enlaza, y entonces no hay que moverlos de lugar.
 
 **Dile qué palabras no va a reconocer.** Las marcas, las siglas y el inglés confunden al reconocedor. Con `--terminos auto`, vozfiel las busca en el guion; también puedes escribirlas tú. Aparecen como «sin verificar», para que las escuches tú, en vez de contarse como errores:
 

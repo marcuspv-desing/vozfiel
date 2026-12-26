@@ -1,14 +1,17 @@
 import contextlib
 import io
 import json
+import re
 import tempfile
 import unittest
+from html import unescape as html_a_texto
 from pathlib import Path
 from unittest import mock
 
 from vozfiel import cli
 from vozfiel.compara import comparar, confirmar
 from vozfiel.idiomas import en, es, idioma, pt
+from vozfiel.reporte import _marcado
 from vozfiel.riesgos import riesgos, terminos
 
 
@@ -254,6 +257,65 @@ class Cli(unittest.TestCase):
                 codigo, salida, _ = self.corre("lote", str(d / "v.json"), str(d), "--json")
             datos = json.loads(salida)
             self.assertEqual((codigo, datos["a"]["errores"], datos["b"]["errores"]), (1, 0, 1))
+
+
+class Reporte(unittest.TestCase):
+    def marcas(self, guion, oido, codigo="es"):
+        html = _marcado(guion, comparar(guion, oido, idioma=codigo).hallazgos, codigo, "a0")
+        marcas = [re.sub("<.*?>", "", m) for m in re.findall(r"<a .*?</a>", html)]
+        return marcas, re.sub("<.*?>", "", html)
+
+    def test_marca_el_guion_escrito(self):
+        for guion, oido, espera in [
+            ("Descansa 60 segundos, sin prisa.", "descansa setenta segundos sin prisa", ["60"]),
+            ("Haz 3x12 con calma.", "haz cuatro por doce con calma", ["3x12"]),
+            ("Cuesta $7,999 al mes.", "cuesta seis mil novecientos noventa y nueve pesos al mes", ["$7,999"]),
+            ("Duerme de siete a nueve horas.", "duerme de siete", ["a nueve horas."]),
+            ("Sube el banco.", "sube el banco otra vez", ["+otra vez"]),
+            ("Sube el banco.", "ahora mismo sube el banco", ["+ahora mismo"]),
+            ("", "hola a todos", ["+hola a todos"]),
+        ]:
+            with self.subTest(guion=guion, oido=oido):
+                self.assertEqual(self.marcas(guion, oido)[0], espera)
+
+    def test_no_pierde_texto(self):
+        for codigo, ruta in (("es", "es"), ("en", "en"), ("pt", "pt")):
+            lineas = (Path(__file__).parent.parent / "evaluacion" / f"{ruta}.txt").read_text(encoding="utf-8").splitlines()
+            for linea in lineas:
+                bien, mal = (x.strip() for x in linea.split("|"))
+                marcas, texto = self.marcas(bien, mal, codigo)
+                with self.subTest(linea=linea):
+                    self.assertTrue(marcas or not comparar(bien, mal, idioma=codigo).hallazgos)
+                    for m in marcas:
+                        if m.startswith("+"):
+                            texto = texto.replace(m, "", 1)
+                    self.assertEqual(" ".join(html_a_texto(texto).split()), " ".join(bien.split()))
+
+    def test_orden_audio(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "g.txt").write_text("no subas <b>diez</b> kilos", encoding="utf-8")
+            (d / "voz 1.mp3").write_bytes(b"abc")
+            args = ["audio", str(d / "g.txt"), str(d / "voz 1.mp3"), "--json", "--reporte"]
+
+            def falso(*_, **__):
+                return [("no", 0.0), ("subas", 0.4), ("seis", 0.9), ("kilos", 1.2)]
+
+            corre = Cli().corre
+            with mock.patch.object(cli, "transcribir", falso):
+                codigo, salida, _ = corre(*args, str(d / "r.html"))
+                html = (d / "r.html").read_text(encoding="utf-8")
+                self.assertEqual(codigo, 1)
+                json.loads(salida)
+                self.assertIn("data:audio/mpeg;base64,YWJj", html)
+                self.assertIn("&lt;b&gt;", html)
+                self.assertNotIn("<b>diez", html)
+                with mock.patch("vozfiel.reporte.TOPE", 1):
+                    corre(*args, str(d / "r.html"))
+                self.assertIn('src="voz%201.mp3"', (d / "r.html").read_text(encoding="utf-8"))
+            with mock.patch.object(cli, "transcribir", side_effect=AssertionError("no debe escuchar")):
+                self.assertEqual(corre(*args, str(d / "g.txt"))[0], 2)
+                self.assertEqual(corre(*args, str(d / "nada" / "r.html"))[0], 2)
 
 
 if __name__ == "__main__":
