@@ -7,9 +7,9 @@ from pathlib import Path
 from unittest import mock
 
 from vozfiel import cli
-from vozfiel.compara import comparar
+from vozfiel.compara import comparar, confirmar
 from vozfiel.idiomas import en, es, idioma, pt
-from vozfiel.riesgos import riesgos
+from vozfiel.riesgos import riesgos, terminos
 
 
 class Numeros(unittest.TestCase):
@@ -46,6 +46,11 @@ class Hablado(unittest.TestCase):
             "3x12 al 70%": "tres por doce al setenta por ciento",
             "8-12 reps": "ocho a doce reps",
             "2.5 kg": "dos punto cinco kilos",
+            "2,5 kg": "dos punto cinco kilos",
+            "1.200 o 1,200": "mil doscientos o mil doscientos",
+            "$1,500.50": "mil quinientos pesos con cincuenta centavos",
+            "a las 8.30": "a las ocho treinta",
+            "7.45 de la mañana": "siete cuarenta y cinco de la mañana",
             "1.05": "uno punto cero cinco",
             "$1,500 pesos": "mil quinientos pesos",
             "a las 7:00": "a las siete en punto",
@@ -106,6 +111,17 @@ class Comparar(unittest.TestCase):
     def test_decimal_partido(self):
         r = comparar("uno punto seis gramos hoy", "", [("1", 0.0), (".6", 0.2), ("gramos", 0.5), ("ayer", 0.9)])
         self.assertEqual([(h.guion, h.segundo) for h in r.hallazgos], [("hoy", 0.9)])
+
+    def test_palabra_repetida(self):
+        self.assertEqual(comparar("pero el jardín", "pero el el jardín").errores, 1)
+
+    def test_segunda_escucha(self):
+        guion = "copia la rutina de hoy y descansa sesenta segundos"
+        primera = comparar(guion, "cotear la rutina de hoy y descansa setenta segundos")
+        r = confirmar(primera, comparar(guion, "copia la rutina de hoy y descansa setenta segundos"))
+        self.assertEqual([(h.nivel, h.oido) for h in r.hallazgos], [("duda", "cotear"), ("error", "setenta")])
+        r = confirmar(comparar("junta las escápulas", "junta las escápula"), comparar("junta las escápulas", "junta las escápulas"))
+        self.assertEqual(r.hallazgos, [])
 
     def test_segundo(self):
         r = comparar("sube diez kilos", "", [("Sube", 0.1), ("seis", 0.5), ("kilos", 0.9)])
@@ -182,6 +198,17 @@ class Riesgos(unittest.TestCase):
                          ["series", "unidad", "porcentaje", "sigla", "sigla", "rango", "hora", "enlace"])
         self.assertEqual(r[0]["sugerencia"], "tres por doce")
 
+    def test_terminos_sugeridos(self):
+        self.assertEqual(
+            terminos("Tu coach te programa el RIR en la app de Vallarta Strength, y el coach te cuida."),
+            ["coach", "RIR", "app", "Vallarta Strength"])
+        self.assertEqual(terminos("Baja un kilo. Nada de club: reloj, actividad y pared."), ["club"])
+        self.assertEqual(terminos("ESTO ES UN TÍTULO"), [])
+
+    def test_cifras_que_cambian_con_el_pais(self):
+        self.assertEqual([(x["tipo"], x["sugerencia"]) for x in riesgos("Cuesta $7,999 y fueron 1,200")],
+                         [("dinero", "siete mil novecientos noventa y nueve pesos"), ("ambiguo", None)])
+
     def test_guion_limpio_y_mayusculas(self):
         self.assertEqual(riesgos("Nivel uno. Baja controlado, en T."), [])
         self.assertEqual(riesgos("BAJA MUY DESPACIO"), [])
@@ -202,6 +229,15 @@ class Cli(unittest.TestCase):
             self.assertEqual(self.corre("comparar", str(d / "g.txt"), str(d / "mal.txt"))[0], 1)
             self.assertEqual(self.corre("comparar", str(d / "g.txt"), str(d / "nada.txt"))[0], 2)
 
+    def test_terminos_auto(self):
+        with tempfile.TemporaryDirectory() as d:
+            g, t = Path(d, "g.txt"), Path(d, "t.txt")
+            g.write_text("tu coach no descansa", encoding="utf-8")
+            t.write_text("tu coche no descansa", encoding="utf-8")
+            codigo, salida, _ = self.corre("comparar", str(g), str(t), "--terminos", "auto")
+            self.assertEqual(codigo, 0)
+            self.assertIn("sin verificar: «coach»", salida)
+
     def test_lote(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)
@@ -211,7 +247,7 @@ class Cli(unittest.TestCase):
             self.assertEqual(codigo, 2)
             self.assertIn("b.mp3", err)
             (d / "b.mp3").touch()
-            def falso(ruta, *_):
+            def falso(ruta, *_, **__):
                 return [("nivel", 0.0), ("1", 0.4)]
 
             with mock.patch.object(cli, "transcribir", falso):

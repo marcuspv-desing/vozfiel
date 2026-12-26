@@ -1,7 +1,7 @@
 """Alinea el guion con lo que se oyó y señala dónde escuchar."""
 
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from difflib import SequenceMatcher
 
 from .idiomas import Idioma, idioma as _idioma
@@ -17,6 +17,8 @@ class Hallazgo:
     oido: str
     contexto: str
     segundo: float | None = None
+    pos: int = 0  # palabra del guion donde empieza
+    largo: int = 0  # cuántas palabras del guion abarca
 
 
 @dataclass
@@ -113,6 +115,10 @@ def comparar(
         # Un término desconocido confunde también a sus vecinas, pero no debe tapar un número ni un "no".
         if op == "replace" and len(normales) < i2 - i1 and len(normales) <= 2 and not set(normales) & reglas.importantes:
             nivel = "termino"
+        # Una palabra repetida ("el el jardín") es un tropiezo de la voz: el reconocedor casi nunca lo inventa.
+        n = j2 - j1
+        if op == "insert" and gs and os[j1:j2] in (gs[max(0, i1 - n):i1], gs[i1:i1 + n]):
+            nivel = "error"
         hallazgos.append(Hallazgo(
             nivel=nivel,
             tipo={"delete": "falta", "insert": "sobra", "replace": "cambia"}[op],
@@ -120,6 +126,22 @@ def comparar(
             oido=" ".join(v for v, _ in o[j1:j2]),
             contexto=" ".join(v for v, _ in g[max(0, i1 - 3):i2 + 3]),
             segundo=segundos[min(j1, len(segundos) - 1)] if segundos else None,
+            pos=i1,
+            largo=i2 - i1,
         ))
     total = len(ga) or 1
     return Resultado(round(iguales / total, 3) if ga else float(not oa), hallazgos)
+
+
+def confirmar(primera: Resultado, segunda: Resultado) -> Resultado:
+    """Baja a duda lo que solo se oyó mal en una de dos escuchas, y quita las dudas que la segunda resolvió."""
+    def repetido(h: Hallazgo) -> bool:
+        return any(o.pos <= h.pos + h.largo and h.pos <= o.pos + o.largo for o in segunda.hallazgos)
+
+    quedan = []
+    for h in primera.hallazgos:
+        if h.nivel == "termino" or repetido(h):
+            quedan.append(h)
+        elif h.nivel == "error":
+            quedan.append(replace(h, nivel="duda"))
+    return Resultado(max(primera.coincidencia, segunda.coincidencia), quedan)

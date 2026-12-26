@@ -16,9 +16,18 @@ def _modelo(nombre: str):
     return WhisperModel(nombre, device="cpu", compute_type="int8")
 
 
-def transcribir(audio: str, modelo: str = "small", idioma: str = "es") -> list[tuple[str, float]]:
+def transcribir(audio: str, modelo: str = "small", idioma: str = "es", lento: bool = False) -> list[tuple[str, float]]:
     # No se le pasa el guion como pista: si lo conoce, "oye" lo que debería decir.
+    entrada, factor = audio, 1.0
+    if lento:
+        # Más lento, el reconocedor acierta otras palabras: sirve como segunda opinión.
+        import numpy as np
+        from faster_whisper import decode_audio
+
+        factor = 0.92
+        onda = decode_audio(audio)
+        entrada = np.interp(np.arange(0, len(onda) - 1, factor), np.arange(len(onda)), onda).astype(np.float32)
     segmentos, _ = _modelo(modelo).transcribe(
-        audio, language=idioma, word_timestamps=True, condition_on_previous_text=False
+        entrada, language=idioma, word_timestamps=True, condition_on_previous_text=False
     )
-    return [(p.word.strip(), round(p.start, 2)) for s in segmentos for p in s.words or []]
+    return [(p.word.strip(), round(p.start * factor, 2)) for s in segmentos for p in s.words or []]

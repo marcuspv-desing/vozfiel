@@ -46,9 +46,17 @@ def a_palabras(n: int) -> str:
 IDIOMA = Idioma(
     codigo="es",
     a_palabras=a_palabras,
+    signos_mixtos=True,
+    ambiguos=".,",  # "1,200" es mil doscientos en México y uno coma dos en España o Argentina
     decimal_dicho=("punto", "coma"),
+    antes=[
+        (r"\b(\d{1,2})[.,]([0-5]\d)(?= de la (?:mañana|tarde|noche)\b)", r"\1:\2"),
+        (r"(?<=\ba las )(\d{1,2})[.,]([0-5]\d)\b", r"\1:\2"),
+    ],
     por="por", a="a", por_ciento="por ciento", grados="grados", y="y", mas="más",
     monedas={"$": "pesos"},
+    centavos="centavos",
+    con="con",
     hora=lambda h, m: f"{h} {m}" if m else f"{h} en punto",
     unidades={
         "kg": "kilos", "kgs": "kilos", "g": "gramos", "gr": "gramos", "mg": "miligramos",
@@ -58,11 +66,14 @@ IDIOMA = Idioma(
     },
     equivalentes={
         "un": "uno", "una": "uno", "veintiun": "veintiuno", "veintiuna": "veintiuno",
-        "kilogramos": "kilos", "kilogramo": "kilo", "u": "o", "e": "y",
+        "doscientas": "doscientos", "trescientas": "trescientos", "cuatrocientas": "cuatrocientos",
+        "quinientas": "quinientos", "seiscientas": "seiscientos", "setecientas": "setecientos",
+        "ochocientas": "ochocientos", "novecientas": "novecientos", "kilogramos": "kilos", "kilogramo": "kilo", "u": "o", "e": "y",
     },
     criticas=frozenset({"no", "nunca", "ni", "sin"}),
     no_numericas=frozenset({"y"}),
     conserva="ñ",
+    ajena=r"w|k(?!il)|([bdfgjmpqstvxz])\1|sh|th|ph|[bcfghkmpqtv]$",
     # 'descansa' y 'descanza' son iguales al oído en México.
     sonidos=[
         ("ch", "\0"), ("h", ""), ("ll", "y"), ("v", "b"), ("z", "s"), (r"qu(?=[ei])", "k"),

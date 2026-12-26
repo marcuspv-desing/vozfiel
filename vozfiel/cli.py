@@ -6,10 +6,11 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .compara import Resultado, comparar
+from .compara import Resultado, comparar, confirmar
 from .idiomas import CON_REGLAS, idioma
 from .reconoce import SinReconocedor, transcribir
 from .riesgos import riesgos
+from .riesgos import terminos as sugiere
 
 
 def _leer(ruta: str) -> str:
@@ -44,7 +45,8 @@ def _ejecuta(a: argparse.Namespace) -> int:
     if codigo not in CON_REGLAS:
         print(f"vozfiel: «{codigo}» no tiene reglas propias; las cifras quedan sin verificar", file=sys.stderr)
     if a.orden == "guion":
-        avisos = riesgos(_leer(a.guion), codigo)
+        guion = _leer(a.guion)
+        avisos = riesgos(guion, codigo)
         if a.json:
             print(json.dumps(avisos, ensure_ascii=False, indent=2))
         else:
@@ -52,15 +54,25 @@ def _ejecuta(a: argparse.Namespace) -> int:
                 sug = f" -> «{r['sugerencia']}»" if r["sugerencia"] else ""
                 print(f"{r['tipo']}: «{r['texto']}»{sug}   {r['motivo']}")
             print(f"{len(avisos)} partes por revisar")
+            if dificiles := sugiere(guion, codigo):
+                print(f'Al revisar el audio, usa: --terminos "{",".join(dificiles)}"')
         return 0  # son avisos, no errores
 
-    terminos = a.terminos.split(",")
+    def terminos(guion: str) -> list[str]:
+        return sugiere(guion, codigo) if a.terminos == "auto" else a.terminos.split(",")
 
     def revisa(guion: str, audio: str) -> Resultado:
-        return comparar(guion, "", transcribir(audio, a.modelo, codigo), terminos, codigo)
+        dificiles = terminos(guion)
+        r = comparar(guion, "", transcribir(audio, a.modelo, codigo), dificiles, codigo)
+        if any(h.nivel != "termino" for h in r.hallazgos):
+            oido = transcribir(audio, a.modelo, codigo, lento=True)
+            r = confirmar(r, comparar(guion, "", oido, dificiles, codigo))
+        return r
 
     if a.orden == "comparar":
-        resultados = {a.transcripcion: comparar(_leer(a.guion), _leer(a.transcripcion), terminos=terminos, idioma=codigo)}
+        guion = _leer(a.guion)
+        oido = _leer(a.transcripcion)
+        resultados = {a.transcripcion: comparar(guion, oido, terminos=terminos(guion), idioma=codigo)}
     elif a.orden == "audio":
         resultados = {a.audio: revisa(_leer(a.guion), a.audio)}
     else:
@@ -102,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         s.add_argument("--idioma", default="es", help="es, en, pt u otro código que Whisper reconozca (es por omisión)")
         s.add_argument("--json", action="store_true", help="salida para programas")
         if nombre != "guion":
-            s.add_argument("--terminos", default="", help="marcas, siglas y palabras de otro idioma, separadas por comas")
+            s.add_argument("--terminos", default="", help="marcas, siglas y palabras de otro idioma, separadas por comas; auto las busca en el guion")
         if nombre in {"audio", "lote"}:
             s.add_argument("--modelo", default="small", help="modelo de Whisper (small por omisión)")
     a = p.parse_args(argv)

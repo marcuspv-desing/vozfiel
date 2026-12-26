@@ -44,6 +44,7 @@ IDIOMA = Idioma(
     codigo="pt",
     a_palabras=a_palabras,
     decimal=",",
+    signos_mixtos=True,
     decimal_dicho=("vírgula", "ponto"),
     por="por", a="a", por_ciento="por cento", grados="graus", y="e", mas="mais",
     monedas={"R$": "reais", "US$": "dólares", "$": "dólares", "€": "euros"},
@@ -70,6 +71,7 @@ IDIOMA = Idioma(
     criticas=frozenset({"nao", "nunca", "nem", "sem", "jamais", "nenhum", "nenhuma"}),
     no_numericas=frozenset({"e"}),
     conserva="ç",
+    ajena=r"w|k|y|([bdfgjlmnpqtvxz])\1|sh|th|ph|[bcdfghkpqtv]$",
     sonidos=[
         (r"(?<=[aeiou])s(?=[aeiou])", "z"), ("ss", "s"), ("ç", "s"), (r"sc(?=[ei])", "s"),
         ("ch", "x"), (r"(?<![ln])h", ""), (r"qu(?=[ei])", "k"), (r"c(?=[ei])", "s"), ("c", "k"),

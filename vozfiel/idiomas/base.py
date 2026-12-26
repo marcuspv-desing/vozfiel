@@ -21,6 +21,8 @@ class Idioma:
     codigo: str
     a_palabras: Callable[[int], str] | None = None  # None: modo básico, no interpreta cifras
     decimal: str = "."  # el otro signo separa miles
+    signos_mixtos: bool = False  # se escribe 1,500 o 1.500 según el país: decide la cantidad de cifras
+    ambiguos: str = ""  # signos que otra región lee distinto delante de tres cifras; vacío: el decimal
     decimal_dicho: tuple[str, ...] = ()  # la primera forma es la que se muestra
     por: str = ""  # 3x12
     a: str = ""  # 8-12
@@ -30,6 +32,7 @@ class Idioma:
     mas: str = "+"
     monedas: dict[str, str] = field(default_factory=dict)
     centavos: str = ""  # vacío: los decimales del dinero se leen como cualquier decimal
+    con: str = ""  # "doce pesos CON cincuenta centavos"; vacío: la misma palabra que `y`
     singular: dict[str, str] = field(default_factory=dict)
     hora: Callable[[int, int], str] | None = None
     unidades: dict[str, str] = field(default_factory=dict)
@@ -40,9 +43,12 @@ class Idioma:
     no_numericas: frozenset[str] = frozenset()  # la "y" de "treinta y uno"
     conserva: str = ""  # letras que no son una vocal con tilde
     sonidos: Reglas = field(default_factory=list)
+    ajena: str = r"(?!)"  # cómo se ve una palabra que no parece del idioma
 
     @cached_property
     def patron_numero(self) -> str:
+        if self.signos_mixtos:
+            return r"(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d+)?)"
         miles = "," if self.decimal == "." else "."
         return rf"\d+(?:\{miles}\d{{3}})*(?:\{self.decimal}\d+)?"
 
@@ -71,18 +77,27 @@ class Idioma:
     def _con_nombre(self, numero: str, nombre: str) -> str:
         return f"{numero} {self._uno(nombre) if numero == '1' else nombre}"
 
+    def _partes(self, numero: str) -> tuple[str, str]:
+        """'1,500.25' -> ('1500', '25')"""
+        if self.signos_mixtos:
+            *miles, final = re.split(r"[.,]", numero)
+            if not miles:
+                return final, ""
+            return ("".join([*miles, final]), "") if len(final) == 3 else ("".join(miles), final)
+        entero, _, decimal = numero.replace("," if self.decimal == "." else ".", "").partition(self.decimal)
+        return entero, decimal
+
     def _dinero(self, numero: str, moneda: str) -> str:
-        entero, _, centavos = numero.partition(self.decimal)
+        entero, centavos = self._partes(numero)
         if not self.centavos or len(centavos) != 2:
             return self._con_nombre(numero, moneda)
         salida = self._con_nombre(entero, moneda)
         if int(centavos):
-            salida += f" {self.y} " + self._con_nombre(str(int(centavos)), self.centavos)
+            salida += f" {self.con or self.y} " + self._con_nombre(str(int(centavos)), self.centavos)
         return salida
 
     def _numero(self, texto: str) -> str:
-        miles = "," if self.decimal == "." else "."
-        entero, _, decimal = texto.replace(miles, "").partition(self.decimal)
+        entero, decimal = self._partes(texto)
         if int(entero) >= LIMITE:
             return " ".join(self.a_palabras(int(d)) for d in entero)
         salida = self.a_palabras(int(entero))

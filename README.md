@@ -6,7 +6,7 @@
 
 Los asistentes de IA escriben el guion, generan la voz y montan el video, pero no oyen el resultado. Si la voz dice "setenta" en vez de "sesenta", o se corta al final, nadie se entera hasta publicarlo. vozfiel escucha el audio en tu computadora y te dice en qué segundo revisar.
 
-> Versión 0.2, experimental.
+> Versión 0.3, experimental.
 
 ## Uso
 
@@ -34,13 +34,18 @@ musculo_descanso: 83% del guion, 1 errores, 0 dudas
   ERROR 8.1s falta: «a nueve horas» -> «»   (…Duerme de siete a nueve horas…)
 ```
 
-**Dile qué palabras no va a reconocer.** Las marcas, las siglas y el inglés confunden al reconocedor. Con `--terminos` aparecen como «sin verificar», para que las escuches tú, en vez de contarse como errores:
+**Dile qué palabras no va a reconocer.** Las marcas, las siglas y el inglés confunden al reconocedor. Con `--terminos auto`, vozfiel las busca en el guion; también puedes escribirlas tú. Aparecen como «sin verificar», para que las escuches tú, en vez de contarse como errores:
 
 ```
+python -m vozfiel lote voz.json audios --terminos auto
 python -m vozfiel lote voz.json audios --terminos "coach,RIR,Mi Marca"
 ```
 
 `lote` recibe un JSON `{"intro": "texto…"}` y busca `intro.mp3` en la carpeta. `--json` da una salida para programas. Termina con 0 si no hay errores (puede haber dudas o palabras sin verificar), 1 si los hay y 2 si no se pudo revisar.
+
+**Escribe las cifras con palabras si la voz es de otro país.** Con voces de Argentina y Colombia, «1,200» se leyó como «uno coma dos cero cero» y «$7,999» como dólares. `guion` te avisa de esas cifras.
+
+**Escucha dos veces.** Cuando algo no coincide, vuelve a oír el audio un poco más lento. Lo que solo falló en una de las dos escuchas baja de error a duda, y las dudas resueltas desaparecen. En audios con muchos avisos, eso duplica el tiempo.
 
 ## Idiomas
 
@@ -80,40 +85,34 @@ Para usarlo con Claude Code, copia `skills/vozfiel` a `~/.claude/skills/`.
 
 ## Resultados
 
-### Español
+### Frases cortas
 
-Medido con 123 líneas de voz reales (unos 18 minutos, voces `es-MX` de Edge TTS, tema: gimnasio), el modelo `small` y cinco términos declarados:
+Frases inventadas sobre temas variados, con voces de Edge TTS. Son las 20 frases de cada idioma que se reservaron y no se usaron para ajustar las reglas. El español usa voces de México, España, Argentina y Colombia, y sus errores son más sutiles («dañó», «empezó», una palabra repetida).
 
-| Prueba | Resultado |
-|---|---|
-| Líneas sin errores ni dudas | 99 de 123 |
-| Líneas con errores, casi todos del reconocedor | 7 de 123 |
-| Líneas solo con dudas | 17 de 123 |
-| Audios cortados antes de terminar | 8 de 8 marcados como error |
-| Número cambiado en el guion | 81 de 81 marcados como error |
-| «No» quitado del guion | 24 de 24 marcados como error |
-| Palabra al azar quitada del guion | 123 de 123 señaladas; 82 como error, el resto como duda o sin verificar |
+| Prueba | Español | Inglés | Portugués |
+|---|---|---|---|
+| Audios correctos, sin avisos | 31 de 40 | 38 de 40 | 35 de 40 |
+| Audios correctos, solo con dudas | 6 | 0 | 4 |
+| Audios correctos, con error falso | 3 | 2 | 1 |
+| Audios alterados que recibieron algún aviso | 19 de 20 | 20 de 20 | 20 de 20 |
+| … marcados como error | 18 de 20 | 20 de 20 | 20 de 20 |
 
-Sin declarar términos, los avisos suben a 47 líneas. Las reglas se ajustaron con estos mismos audios, así que con otras voces y temas el resultado puede ser peor. Nadie ha escuchado las 123 líneas una por una para confirmar qué avisos son falsos.
+En español, los tres errores falsos venían de cómo se leían los centavos y una hora; se corrigieron después de medir. El cambio que se escapó fue una palabra corta repetida («el el»), que el reconocedor omitió.
 
-En una computadora de 16 hilos, con tres procesos a la vez, los 18 minutos tardaron unos 6.
+### Audios de más de un minuto
 
-### Inglés y portugués
+Un guion de unas 240 palabras por idioma, correcto y con cinco cambios: dos números, una negación, una frase omitida y una palabra repetida. **Detectó los 15 cambios como error.** En las tres versiones correctas dio un error falso y una duda.
 
-Medido con frases inventadas sobre temas variados y dos voces de Edge TTS por idioma. Estas son las 20 frases de cada idioma que se reservaron y no se usaron para ajustar las reglas:
+### Voz real de videos
 
-| Prueba | Inglés | Portugués |
-|---|---|---|
-| Audios correctos, sin avisos | 38 de 40 | 35 de 40 |
-| Audios correctos, solo con dudas | 0 | 4 |
-| Audios correctos, con error falso | 2 | 1 |
-| Audios con un cambio a propósito, marcados como error | 20 de 20 | 20 de 20 |
+123 líneas de videos de gimnasio (unos 18 minutos, voces `es-MX`), con `--terminos auto`: 105 sin avisos, 14 solo con dudas y 4 con error. Las reglas se ajustaron con estos audios, y nadie los ha escuchado uno por uno para confirmar qué avisos son falsos. De 8 audios cortados antes de terminar, marcó los 8.
 
-Son pocas frases, cortas y sin marcas ni tecnicismos: un guion real dará más avisos. Los errores falsos fueron horas escritas como «8.30» y un siglo escrito como «XIX». Ningún hablante nativo ha revisado todavía estas reglas. Puedes repetir la prueba con [`evaluacion/medir.py`](evaluacion/medir.py).
+Son pruebas pequeñas y con un solo servicio de voz. Ningún hablante nativo ha revisado las reglas de inglés y portugués. Puedes repetirlas con [`evaluacion/medir.py`](evaluacion/medir.py) y [`evaluacion/largos.py`](evaluacion/largos.py).
 
 ## Lo que no hace
 
-- **No siempre da el mismo resultado.** Al repetir la prueba con otra configuración de hilos cambió la transcripción de 31 de las 123 líneas, y las limpias pasaron de 99 a 104. En un audio llegó a omitir la palabra «Nivel» del inicio.
+- **No siempre da el mismo resultado.** Con otra configuración de hilos cambió la transcripción de 31 de 123 líneas.
+- La segunda escucha puede quitar una duda que sí era un tropiezo leve de la voz.
 - No juzga acento, entonación, emoción ni volumen.
 - El reconocedor también se equivoca, sobre todo con siglas, marcas y palabras en inglés. También puede "corregir" una palabra mal pronunciada y ocultar el fallo.
 - Las cifras se leen al estilo de cada idioma: `1,500` es mil quinientos en español de México y en inglés; en portugués se escribe `1.500`.
