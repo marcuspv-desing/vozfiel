@@ -1,0 +1,56 @@
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reglas:
+    name: Reglas (${{ matrix.sistema }}, Python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.14"]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests
+
+  audio:
+    name: Audio real (${{ matrix.sistema }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-latest usa chip Apple
+        sistema: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      HF_HOME: ${{ github.workspace }}/modelos
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[audio]"
+      - uses: actions/cache@v6
+        with:
+          path: modelos
+          key: whisper-small-${{ runner.os }}
+      - name: Descargar un discurso de dominio público (Kennedy, 1961)
+        run: |
+          curl -fsSL --retry 3 -o jfk.flac https://raw.githubusercontent.com/openai/whisper/v20250625/tests/jfk.flac
+          test "$(git hash-object --no-filters jfk.flac)" = e44b7c13897eae7f78beb220c61fe77429a3961d
+      - run: python tests/audio_real.py jfk.flac
