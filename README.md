@@ -4,6 +4,8 @@
 
 [English](README.en.md)
 
+[![Pruebas](https://github.com/marcuspv-desing/vozfiel/actions/workflows/pruebas.yml/badge.svg?branch=main)](https://github.com/marcuspv-desing/vozfiel/actions/workflows/pruebas.yml)
+
 Los asistentes de IA escriben el guion, generan la voz y montan el video, pero no oyen el resultado. Si la voz dice "setenta" en vez de "sesenta", o se corta al final, nadie se entera hasta publicarlo. vozfiel escucha el audio en tu computadora y te dice en qué segundo revisar.
 
 > Versión 0.4, experimental.
@@ -82,6 +84,15 @@ Necesita Python 3.10 o posterior. `guion` y `comparar` no necesitan nada más. C
 pip install "vozfiel[audio] @ git+https://github.com/marcuspv-desing/vozfiel"
 ```
 
+En Mac y Linux, crea antes un entorno; al abrir otra terminal, repite la segunda línea:
+
+```
+python3 -m venv vozfiel-env
+source vozfiel-env/bin/activate
+```
+
+Cada cambio se prueba en Windows, Linux (Intel/AMD), Mac con chip Apple y Mac con Intel, con un audio corto en inglés. En Mac con Intel usa Python 3.12: con 3.14 falta un componente del reconocedor.
+
 La primera revisión de audio descarga el modelo `small` de Whisper (unos 490 MB). Después funciona sin internet y el audio no sale de tu computadora.
 
 Para usarlo con Claude Code, copia `skills/vozfiel` a `~/.claude/skills/`.
@@ -133,5 +144,7 @@ Son pruebas pequeñas y con un solo servicio de voz. Ningún hablante nativo ha 
 ```
 python -m unittest discover -s tests
 ```
+
+[`tests/audio_real.py`](tests/audio_real.py) revisa además un audio de verdad; GitHub lo corre en cada sistema.
 
 Licencia MIT.

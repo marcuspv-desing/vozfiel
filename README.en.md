@@ -4,6 +4,8 @@
 
 [Español](README.md)
 
+[![Tests](https://github.com/marcuspv-desing/vozfiel/actions/workflows/pruebas.yml/badge.svg?branch=main)](https://github.com/marcuspv-desing/vozfiel/actions/workflows/pruebas.yml)
+
 AI assistants write the script, generate the voice and edit the video, but they can't hear the result. If the voice says "seventy" instead of "sixty", or cuts off early, nobody notices until it's published. vozfiel listens to the audio on your computer and tells you which second to check.
 
 > Version 0.4, experimental. The program's messages are in Spanish; `--json` gives you structured output.
@@ -18,7 +20,7 @@ python -m vozfiel audio script.txt voice.mp3 --idioma en   # after: compare the 
 python -m vozfiel lote lines.json folder --idioma en       # many files: {"intro": "text"} and folder/intro.mp3
 ```
 
-Needs Python 3.10+ and Git. The first audio check downloads Whisper's `small` model (about 490 MB). After that it works offline and your audio never leaves your computer.
+Needs Python 3.10+ and Git. Every change is tested on Windows, Linux (x86-64), Apple silicon Macs and Intel Macs with one short English clip. On an Intel Mac use Python 3.12: a recognizer component is missing for 3.14. On Mac and Linux, first run `python3 -m venv vozfiel-env` and `source vozfiel-env/bin/activate`. The first audio check downloads Whisper's `small` model (about 490 MB). After that it works offline and your audio never leaves your computer.
 
 Add `--reporte review.html` to `audio` or `lote` to get a page with the script, the differences marked, and a button that plays each one. The audio is embedded, so you can move or share the file (above 50 MB in total it links to your audio files instead).
 
